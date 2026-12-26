@@ -8,6 +8,7 @@ use vcs_graph::{
     ParentsProvider, RevnoVec,
 };
 
+use pyo3::gc::{PyTraverseError, PyVisit};
 use pyo3::import_exception;
 use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyList, PyTuple};
@@ -216,6 +217,10 @@ impl PyDictParentsProvider {
 
 #[pymethods]
 impl PyDictParentsProvider {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.ancestry)
+    }
+
     #[new]
     fn new(ancestry: Py<PyAny>) -> PyResult<Self> {
         Ok(PyDictParentsProvider { ancestry })
@@ -267,6 +272,10 @@ struct PyStackedParentsProvider {
 
 #[pymethods]
 impl PyStackedParentsProvider {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.parent_providers)
+    }
+
     #[new]
     fn new(parent_providers: Py<PyAny>) -> PyResult<Self> {
         Ok(PyStackedParentsProvider { parent_providers })
@@ -353,6 +362,10 @@ struct PyCallableToParentsProviderAdapter {
 
 #[pymethods]
 impl PyCallableToParentsProviderAdapter {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.callable)
+    }
+
     #[new]
     fn new(callable: Py<PyAny>) -> Self {
         PyCallableToParentsProviderAdapter { callable }
@@ -1013,6 +1026,10 @@ struct PyGraphThunkIdsToKeys {
 
 #[pymethods]
 impl PyGraphThunkIdsToKeys {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.graph)
+    }
+
     #[new]
     fn new(graph: Py<PyAny>) -> Self {
         PyGraphThunkIdsToKeys { graph }
@@ -1096,6 +1113,10 @@ struct PyHeadsCache {
 
 #[pymethods]
 impl PyHeadsCache {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.graph)
+    }
+
     #[new]
     fn new(graph: Py<PyAny>) -> Self {
         PyHeadsCache {
@@ -1159,6 +1180,10 @@ struct PyFrozenHeadsCache {
 
 #[pymethods]
 impl PyFrozenHeadsCache {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.graph)
+    }
+
     #[new]
     fn new(graph: Py<PyAny>) -> Self {
         PyFrozenHeadsCache {
@@ -1256,6 +1281,13 @@ impl PyCachingParentsProvider {
 
 #[pymethods]
 impl PyCachingParentsProvider {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        // The provider is referenced twice, and each reference has to be visited.
+        visit.call(&self.inner.inner().provider)?;
+        visit.call(&self.real_provider_py)?;
+        visit.call(&self.missing_keys_py)
+    }
+
     /// Construct a caching wrapper around `parent_provider`, which must be
     /// either a Python object with a `get_parent_map` method or `None` when
     /// `get_parent_map` is supplied as a callable.
@@ -1502,6 +1534,12 @@ fn cache_map_to_pydict<'py>(
 
 #[pymethods]
 impl PyGraph {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        // The provider is referenced twice, and each reference has to be visited.
+        visit.call(&self.inner.parents_provider().provider)?;
+        visit.call(&self.provider_py)
+    }
+
     #[new]
     fn new(py: Python, parents_provider: Py<PyAny>) -> PyResult<Self> {
         let adapter = PyParentsProviderAdapter::new(parents_provider.clone_ref(py));
@@ -2043,6 +2081,10 @@ struct PyBFSearcher {
 
 #[pymethods]
 impl PyBFSearcher {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.adapter.provider)
+    }
+
     #[new]
     fn new(py: Python, revisions: Py<PyAny>, parents_provider: Py<PyAny>) -> PyResult<Self> {
         let mut revs: Vec<PyNode> = Vec::new();
