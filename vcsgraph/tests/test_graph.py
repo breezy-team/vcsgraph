@@ -14,6 +14,8 @@
 # along with this program; if not, write to the Free Software
 # Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
 
+import gc
+import weakref
 from unittest import TestCase
 
 from .. import errors
@@ -1961,4 +1963,64 @@ class TestStackedParentsProvider(TestCase):
         self.assertEqual(
             {b"rev1": (b"rev0",), b"rev2": (b"rev1",)},
             stacked.get_parent_map([b"rev1", b"rev2"]),
+        )
+
+
+class TestGarbageCollection(TestCase):
+    """Wrappers must not keep reference cycles through them alive."""
+
+    def assertCycleCollected(self, wrap):
+        class Owner:
+            def get_parent_map(self, keys):
+                return {}
+
+        owner = Owner()
+        owner.wrapper = wrap(owner)
+        ref = weakref.ref(owner)
+        del owner
+        gc.collect()
+        self.assertIsNone(ref())
+
+    def test_dict_parents_provider(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph.DictParentsProvider({b"a": owner})
+        )
+
+    def test_stacked_parents_provider(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph.StackedParentsProvider([owner])
+        )
+
+    def test_callable_to_parents_provider_adapter(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph.CallableToParentsProviderAdapter(
+                owner.get_parent_map
+            )
+        )
+
+    def test_caching_parents_provider(self):
+        self.assertCycleCollected(_mod_graph.CachingParentsProvider)
+
+    def test_caching_parents_provider_callable(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph.CachingParentsProvider(
+                get_parent_map=owner.get_parent_map
+            )
+        )
+
+    def test_graph(self):
+        self.assertCycleCollected(_mod_graph.Graph)
+
+    def test_graph_thunk_ids_to_keys(self):
+        self.assertCycleCollected(_mod_graph.GraphThunkIdsToKeys)
+
+    def test_heads_cache(self):
+        self.assertCycleCollected(_mod_graph.HeadsCache)
+
+    def test_frozen_heads_cache(self):
+        self.assertCycleCollected(_mod_graph.FrozenHeadsCache)
+
+    def test_breadth_first_searcher(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph._RustBreadthFirstSearcher([b"a"], owner)
         )
