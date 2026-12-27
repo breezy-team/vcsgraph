@@ -36,7 +36,7 @@ __all__ = [
     "topo_sort",
 ]
 
-__version__ = (0, 3, 3)
+__version__ = (0, 4, 0)
 
 # Re-export commonly used functions and classes
 from .graph import (
