@@ -2011,6 +2011,11 @@ class TestGarbageCollection(TestCase):
     def test_graph(self):
         self.assertCycleCollected(_mod_graph.Graph)
 
+    def test_lefthand_ancestry_iterator(self):
+        self.assertCycleCollected(
+            lambda owner: _mod_graph.Graph(owner).iter_lefthand_ancestry(b"a")
+        )
+
     def test_graph_thunk_ids_to_keys(self):
         self.assertCycleCollected(_mod_graph.GraphThunkIdsToKeys)
 

@@ -969,6 +969,13 @@ struct PyLefthandAncestryIterator {
 
 #[pymethods]
 impl PyLefthandAncestryIterator {
+    fn __traverse__(&self, visit: PyVisit<'_>) -> Result<(), PyTraverseError> {
+        visit.call(&self.provider)?;
+        visit.call(self.next_key.as_ref())?;
+        visit.call(&self.stop_keys)?;
+        visit.call(&self.graph_py)
+    }
+
     fn __iter__(slf: PyRef<'_, Self>) -> PyRef<'_, Self> {
         slf
     }
